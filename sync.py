@@ -18,8 +18,9 @@ def cards(s):
 def detail(s,d):
  body=re.split(r'class=[\x27"]board_txt_area',s)[1].split('>',1)[1].split('<div class="file_area"')[0]
  t=clean(re.sub(r'</(?:p|div|h\d)>|<br[^>]*>','\n',body))
- y=re.search(r'제작\s*(?:연월|년도|연도|시기|일|년|월)\s*[:：]?\s*((?:19|20)\d\d)',t) or re.search(r'(?:^|\s)((?:19|20)\d\d)\s*[.년/-]\s*\d{1,2}',t[:480])
- org=re.search(r'(?:제작(?:기관)?|Produce)\s*[:：]\s*([^,\n]{1,70})',t,re.I)
+ t=re.sub(r'[\u200b-\u200f\ufeff]','',t)
+ y=re.search(r'제작\s*(?:연월|년도|연도|시기|일|년|월)\s*[:：]?\s*[-–]?\s*((?:19|20)\d\d)',t) or re.search(r'(?:^|\s)((?:19|20)\d\d)\s*[.년/-]\s*\d{1,2}',t[:480])
+ org=re.search(r'(?:^|\n)[ \t]*(?:(?:제작(?:\s*기관|한\s*곳|처)?|Produce)[ \t]*[:：]|(?:project\s+)?(?:direct(?:ed)?(?:\s*&\s*designed)?|made|produced)\s+by\b[ \t]*[:：]?)[ \t]*([^,\n]{1,70})',t,re.I)
  d.update(year=int(y[1]) if y else None,org=org[1].strip() if org else '',keys=[k for k in keywords if k in t+d['title']])
  return d
 keywords=json.load(open('keywords.json'))
@@ -32,10 +33,10 @@ def run():
   if not rows or not any(d['id'] not in out for d in rows):raise ValueError('목록 확인 필요')
   for d in rows:
    i=d['id']
-   if i in old and old[i].get('checked',0)>time.time()-86400:
+   if i in old and old[i].get('v')==2 and old[i].get('checked',0)>time.time()-86400:
     d={**old[i],**d}
    else:
-    detail(get(base+'?bmode=view&idx='+i),d);d['checked']=time.time()
+    detail(get(base+'?bmode=view&idx='+i),d);d['checked']=time.time();d['v']=2
    org=d['org']
    d['point']=fix.get(i) or ((fix.get(d['region']+'|'+org) or fix.get(org)) if org else None)
    if d['point'] is not None:
