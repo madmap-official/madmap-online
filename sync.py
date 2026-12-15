@@ -1,3 +1,4 @@
+from village import resolve
 import re,html,json,os,time,subprocess,urllib.parse as url
 from pathlib import Path
 base='https://www.madmap.co.kr/maps/'
@@ -21,6 +22,8 @@ def detail(s,d):
  t=re.sub(r'[\u200b-\u200f\ufeff]','',t)
  y=re.search(r'제작\s*(?:연월|년도|연도|시기|일|년|월)\s*[:：]?\s*[-–]?\s*((?:19|20)\d\d)',t) or re.search(r'(?:^|\s)((?:19|20)\d\d)\s*[.년/-]\s*\d{1,2}',t[:480])
  org=re.search(r'(?:^|\n)[ \t]*(?:(?:제작(?:\s*기관|한\s*곳|처)?|Produce)[ \t]*[:：]|(?:project\s+)?(?:direct(?:ed)?(?:\s*&\s*designed)?|made|produced)\s+by\b[ \t]*[:：]?)[ \t]*([^,\n]{1,70})',t,re.I)
+ loc=re.search(r'LOCATION[ \t:：]*([^\n]{1,60})',t,re.I)
+ d['locality']=re.split('KEYWORD',loc[1])[0].strip() if loc else ''
  d.update(year=int(y[1]) if y else None,org=org[1].strip() if org else '',keys=[k for k in keywords if k in t+d['title']])
  return d
 keywords=json.load(open('keywords.json'))
@@ -37,8 +40,11 @@ def run():
     d={**old[i],**d}
    else:
     detail(get(base+'?bmode=view&idx='+i),d);d['checked']=time.time();d['v']=2
-   org=d['org']
-   d['point']=fix.get(i) or ((fix.get(d['region']+'|'+org) or fix.get(org)) if org else None)
+   if 'locality' in d or not d.get('area') or i in fix or d.get('area')=='개별 지정' or d.get('areaTitle')!=d['title']:
+    d['area'],d['point']=resolve(d,fix)
+   d['areaTitle']=d['title']
+   d.pop('locality',None)
+   d['source']='통계청 SGIS 행정동 경계 기반 대표점 · https://github.com/vuski/admdongkor ver20261001' if d['area'] and i not in fix else ''
    if d['point'] is not None:
     lat,lon=d['point']
     if not (-90<=lat<=90 and -180<=lon<=180):raise ValueError(i)
