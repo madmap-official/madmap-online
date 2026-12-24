@@ -1,4 +1,6 @@
 from village import resolve
+import unicodedata
+def norm(s):return re.sub(r"[\s#_\-\u200b-\u200f\ufeff]","",unicodedata.normalize("NFKC",s)).casefold()
 import re,html,json,os,time,subprocess,urllib.parse as url
 from pathlib import Path
 base='https://www.madmap.co.kr/maps/'
@@ -24,7 +26,9 @@ def detail(s,d):
  org=re.search(r'(?:^|\n)[ \t]*(?:(?:제작(?:\s*기관|한\s*곳|처)?|Produce)[ \t]*[:：]|(?:project\s+)?(?:direct(?:ed)?(?:\s*&\s*designed)?|made|produced)\s+by\b[ \t]*[:：]?)[ \t]*([^,\n]{1,70})',t,re.I)
  loc=re.search(r'LOCATION[ \t:：]*([^\n]{1,60})',t,re.I)
  d['locality']=re.split('KEYWORD',loc[1])[0].strip() if loc else ''
- d.update(year=int(y[1]) if y else None,org=org[1].strip() if org else '',keys=[k for k in keywords if k in t+d['title']])
+ tags=[clean(x)[:80] for x in re.findall(r"""<span[^>]*class=["'][^"']*\bmmChip6\b[^"']*["'][^>]*>(.*?)</span>""",body,re.S) if norm(clean(x))]
+ text=norm(t+' '+d['title'])
+ d.update(year=int(y[1]) if y else None,org=org[1].strip() if org else '',keys=list(dict.fromkeys([k for k in keywords if norm(k) in text]+tags)))
  return d
 keywords=json.load(open('keywords.json'))
 def run():
@@ -36,10 +40,10 @@ def run():
   if not rows or not any(d['id'] not in out for d in rows):raise ValueError('목록 확인 필요')
   for d in rows:
    i=d['id']
-   if i in old and old[i].get('v')==2 and old[i].get('checked',0)>time.time()-86400:
+   if i in old and old[i].get('v')==3 and old[i].get('checked',0)>time.time()-86400:
     d={**old[i],**d}
    else:
-    detail(get(base+'?bmode=view&idx='+i),d);d['checked']=time.time();d['v']=2
+    detail(get(base+'?bmode=view&idx='+i),d);d['checked']=time.time();d['v']=3
    if 'locality' in d or not d.get('area') or i in fix or d.get('area')=='개별 지정' or d.get('areaTitle')!=d['title']:
     d['area'],d['point']=resolve(d,fix)
    d['areaTitle']=d['title']
